@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto Ops Dashboard — BTC &amp; ETH</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121a26; --panel2:#0f1621; --border:#1e2a3a;
+    --text:#e6edf3; --muted:#8b98a9; --faint:#5c6b7f;
+    --btc:#f7931a; --eth:#8a9cff; --up:#22c55e; --down:#f43f5e;
+    --accent:#3b82f6; --radius:12px;
+  }
+  body.light{
+    --bg:#f2f4f8; --panel:#ffffff; --panel2:#eef1f6; --border:#d4dcea;
+    --text:#15202e; --muted:#5b6b80; --faint:#8a99ad;
+    --up:#16a34a; --down:#e11d48;
+  }
+  body.light button.active, body.light .seg button.active{color:#fff}
+  body.light button:hover, body.light select:hover{border-color:#9fb0c6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.45}
+  .wrap{max-width:1240px;margin:0 auto;padding:20px 20px 40px}
+  header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between}
+  h1{font-size:22px;margin:0;letter-spacing:-.02em}
+  h1 span{color:var(--muted);font-weight:400}
+  .sub{color:var(--muted);margin-top:4px;font-size:13px}
+  .status{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+  .live{display:inline-flex;align-items:center;gap:7px;font-weight:600;color:var(--text);text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--up);box-shadow:0 0 0 0 rgba(34,197,94,.5);animation:pulse 2s infinite}
+  .dot.paused{background:#f59e0b;animation:none}
+  .dot.error{background:var(--down);animation:none}
+  @keyframes pulse{70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0}
+  .controls label{color:var(--muted);font-size:12.5px}
+  select,input,button{font:inherit;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px}
+  button{cursor:pointer}
+  button:hover,select:hover{border-color:#33455e}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.active{background:var(--text);color:#0b0f14;border-color:var(--text);font-weight:600}
+  .seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .seg button{border:0;border-radius:0;background:var(--panel);padding:7px 13px}
+  .seg button.active{background:var(--text);color:#0b0f14}
+  .banner{display:none;background:#3a1620;border:1px solid #7f2233;color:#fecdd3;padding:11px 14px;border-radius:var(--radius);margin-bottom:16px}
+  .banner.show{display:block}
+  .grid{display:grid;gap:14px}
+  .kpis{grid-template-columns:1fr 1fr}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 14px;font-weight:600}
+  .coin-head{display:flex;align-items:center;gap:10px}
+  .badge{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;line-height:1;font-weight:800;font-size:16px;color:#0b0f14}
+  .badge.btc{background:var(--btc)} .badge.eth{background:var(--eth);color:#fff}
+  .coin-head b{font-size:16px} .coin-head>div span{color:var(--muted);font-size:12.5px;display:block}
+  .price{font-size:32px;font-weight:700;letter-spacing:-.02em;margin:12px 0 4px;font-variant-numeric:tabular-nums}
+  .price.flash-up{color:var(--up)} .price.flash-down{color:var(--down)}
+  .change{font-weight:600;font-variant-numeric:tabular-nums}
+  .up{color:var(--up)} .down{color:var(--down)} .muted{color:var(--muted)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+  .stats div span{display:block;color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+  .stats div b{font-variant-numeric:tabular-nums;font-weight:600}
+  .spark{width:100%;height:44px;display:block;margin-top:12px}
+  .health{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 14px}
+  .health-item{display:inline-flex;gap:7px;align-items:center;border:1px solid var(--border);border-radius:99px;padding:4px 10px;font-size:12px;line-height:1.3;white-space:nowrap;color:var(--muted)}
+  .health-item i{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+  .health-item.ok i{background:var(--up)} .health-item.fail i{background:var(--down)}
+  .health-item b{color:var(--text);font-weight:600}
+  .book-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .book-grid>.book-panel,.book-cols>div{min-width:0} /* tables must not force columns wider than the card */
+  .book-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+  .book-panel h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .book-panel table th,.book-panel table td{padding:4px 4px;font-size:12.5px;white-space:nowrap}
+  .tbl-scroll{overflow-x:auto;max-width:100%}
+  .imb-bar{height:8px;border-radius:99px;overflow:hidden;display:flex;background:var(--border)}
+  .depth-chart{width:100%;height:110px;display:block;margin-top:6px}
+  .cvd-chart{width:100%;height:36px;display:block;margin-top:6px}
+  tr.big-trade td{font-weight:700;background:rgba(245,158,11,.12)}
+  .imb-bar i{display:block;height:100%}
+  .trade-new{animation:cardIn .4s var(--ease) both}
+  .chart-wrap{position:relative}
+  canvas{width:100%;height:360px;display:block}
+  .tooltip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;display:none;z-index:3;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .ind-row{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
+  .ind-row span{color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;margin-right:6px}
+  .cols3{grid-template-columns:repeat(3,1fr)}
+  .big{font-size:28px;font-weight:700;letter-spacing:-.02em}
+  .gauge{height:10px;border-radius:99px;background:linear-gradient(90deg,#f43f5e,#f59e0b,#22c55e);position:relative;margin:14px 0 8px}
+  .gauge i{position:absolute;top:-5px;width:4px;height:20px;background:#fff;border-radius:2px;transform:translateX(-50%)}
+  .alloc-bar{height:12px;border-radius:99px;overflow:hidden;display:flex;background:var(--border);margin:12px 0}
+  .alloc-bar i{display:block;height:100%}
+  .cols2{grid-template-columns:1.2fr 1fr}
+  .form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .form label{font-size:12px;color:var(--muted);display:grid;gap:5px}
+  .form .wide{grid-column:1/-1}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--border)}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+  tr:last-child td{border-bottom:0}
+  .alert-item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
+  .alert-item:last-child{border-bottom:0}
+  .alert-item .del{padding:5px 9px;color:var(--down)}
+  .pill{font-size:11px;padding:3px 8px;border-radius:99px;border:1px solid var(--border)}
+  .pill.done{color:var(--up);border-color:#14532d}
+  .pill.wait{color:#fbbf24;border-color:#713f12}
+  footer{color:var(--faint);font-size:12.5px;margin-top:22px;line-height:1.6}
+  footer a{color:var(--muted)}
+  #toasts{position:fixed;right:18px;bottom:18px;display:grid;gap:10px;z-index:50}
+  .toast{background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);max-width:320px;animation:toastIn .35s cubic-bezier(.2,.9,.3,1.2) both;transition:opacity .3s ease,transform .3s ease}
+  button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  body.light .card:hover{border-color:#c3cede}
+  .toast.leaving{opacity:0;transform:translateX(16px)}
+  @keyframes toastIn{from{opacity:0;transform:translateX(24px) scale(.97)}to{opacity:1;transform:none}}
+
+  /* ---------- Animations ---------- */
+  :root{--ease:cubic-bezier(.22,.9,.32,1)}
+  button,select,input{transition:border-color .2s ease,box-shadow .2s ease,background .2s ease,transform .12s ease}
+  button:active{transform:scale(.97)}
+  button.primary:hover{filter:brightness(1.12)}
+  button.busy{opacity:.65;pointer-events:none;animation:busyPulse 1s ease infinite}
+  @keyframes busyPulse{50%{opacity:.4}}
+  input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.22)}
+  .card{transition:border-color .25s ease,transform .25s ease,box-shadow .25s ease}
+  .card:hover{border-color:#2b3d55;transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,.28)}
+  .badge{animation:badgePop .5s var(--ease) both}
+  @keyframes badgePop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  .price.flash-up{animation:tickUp .9s ease;color:var(--up)}
+  .price.flash-down{animation:tickDown .9s ease;color:var(--down)}
+  @keyframes tickUp{0%{transform:translateY(4px);opacity:.35}35%{opacity:1}100%{transform:none}}
+  @keyframes tickDown{0%{transform:translateY(-4px);opacity:.35}35%{opacity:1}100%{transform:none}}
+  #kpis .card.enter{animation:cardIn .55s var(--ease) both}
+  #kpis .card.enter:nth-child(2){animation-delay:.09s}
+  @keyframes cardIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  /* Scroll reveal (JS adds .inview) */
+  .reveal{opacity:0;transform:translateY(16px);transition:opacity .6s var(--ease),transform .6s var(--ease),border-color .25s ease,box-shadow .25s ease}
+  .reveal.inview{opacity:1;transform:none}
+  .cols3 .reveal:nth-child(2){transition-delay:.08s}
+  .cols3 .reveal:nth-child(3){transition-delay:.16s}
+  .cols2 .reveal:nth-child(2){transition-delay:.08s}
+  .banner.show{animation:bannerIn .35s var(--ease) both}
+  @keyframes bannerIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .gauge i{transition:left .8s var(--ease)}
+  .alloc-bar i{transition:width .7s var(--ease)}
+  .alert-item{animation:cardIn .4s var(--ease) both}
+  .tooltip{transition:opacity .15s ease}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+    .reveal{opacity:1;transform:none}
+  }
+  @media(max-width:860px){.kpis,.cols3,.cols2{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.form{grid-template-columns:1fr}.price{font-size:26px}canvas{height:280px}.book-grid,.book-cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Crypto Ops <span>/ BTC &amp; ETH</span></h1>
+      <div class="sub">Spot overview — live price, chart, indicators, holdings &amp; price alerts. No sign-up, no keys.</div>
+    </div>
+    <div class="status" aria-live="polite">
+      <span class="live"><span class="dot" id="liveDot"></span><span id="liveLabel">Connecting…</span></span>
+      <span id="wsStatus">WS: connecting…</span>
+      <span>Source: <b id="sourceLabel" style="color:var(--text)">—</b></span>
+      <span>Latency: <b id="latencyLabel" style="color:var(--text)">—</b></span>
+      <span>Updated: <b id="updatedLabel" style="color:var(--text)">—</b></span>
+    </div>
+  </header>
+
+  <div class="controls">
+    <button class="primary" id="refreshBtn">↻ Refresh</button>
+    <button id="pauseBtn" aria-pressed="false">Pause live updates</button>
+    <button id="copyLinkBtn" title="Copy a link that restores this coin, range, view, currency and theme">Copy link</button>
+    <label>Auto-refresh
+      <select id="intervalSel" aria-label="Auto refresh interval">
+        <option value="30000">30 seconds</option>
+        <option value="60000" selected>1 minute</option>
+        <option value="120000">2 minutes</option>
+      </select>
+    </label>
+    <span class="muted" style="font-size:12.5px">Prices are public spot data; treat as indicative, not execution quotes. · Shortcuts: B/E coin, 1–5 range, V view, R refresh, P pause.</span>
+  </div>
+
+  <div class="banner" id="banner" role="alert"></div>
+
+  <div class="health" id="healthBar" aria-label="Data source health"></div>
+
+  <div class="grid kpis" id="kpis"></div>
+
+  <section class="card reveal" style="margin-top:14px" aria-label="Price chart">
+    <h2 id="chartTitle">Price Chart</h2>
+    <div class="controls" style="margin:0 0 12px">
+      <div class="seg" role="group" aria-label="Coin">
+        <button data-coin="BTC" class="active">BTC</button>
+        <button data-coin="ETH">ETH</button>
+      </div>
+      <div class="seg" role="group" aria-label="Range">
+        <button data-range="24h">24H</button>
+        <button data-range="7d" class="active">7D</button>
+        <button data-range="30d">30D</button>
+        <button data-range="90d">90D</button>
+        <button data-range="1y">1Y</button>
+      </div>
+      <div class="seg" role="group" aria-label="Chart view">
+        <button data-view="line" class="active">Line</button>
+        <button data-view="candles">Candles</button>
+        <button data-view="overlay">Overlay</button>
+      </div>
+      <button id="logScaleBtn" aria-pressed="false">Log scale</button>
+      <span class="muted" id="chartMeta" style="font-size:12.5px;margin-left:auto">Loading candles…</span>
+    </div>
+    <div id="overlayLegend" style="display:none;gap:14px;font-size:12.5px;margin-bottom:8px"></div>
+    <div class="chart-wrap">
+      <canvas id="chart" aria-label="Price history chart"></canvas>
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+    <div class="ind-row" id="indicators"></div>
+  </section>
+
+  <section class="card reveal" style="margin-top:14px" aria-label="Trailing returns">
+    <h2>Trailing Returns</h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Period</th><th>BTC</th><th>ETH</th><th>Leader</th></tr></thead>
+        <tbody id="returnsBody"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="muted" style="font-size:12px;margin-top:8px">1h–30d from CoinGecko · 90d &amp; YTD computed from Kraken daily candles.</div>
+  </section>
+
+  <div class="grid cols3" style="margin-top:14px">
+    <section class="card reveal">
+      <h2>BTC / ETH Ratio</h2>
+      <div class="big" id="ratioVal">—</div>
+      <div class="muted" id="ratioSub">BTC priced in ETH. Rising = BTC outperforming ETH.</div>
+      <div class="ind-row" style="margin-top:14px">
+        <div><span>ETH in BTC</span><b id="ethInBtc">—</b></div>
+        <div><span>BTC 24h</span><b id="ratioBtc24">—</b></div>
+        <div><span>ETH 24h</span><b id="ratioEth24">—</b></div>
+      </div>
+    </section>
+
+    <section class="card reveal">
+      <h2>Fear &amp; Greed</h2>
+      <div class="big" id="fngVal">—</div>
+      <div id="fngLabel" class="muted">Loading…</div>
+      <div class="gauge" aria-hidden="true"><i id="fngMarker" style="left:50%"></i></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--faint)"><span>Extreme Fear</span><span>Neutral</span><span>Extreme Greed</span></div>
+      <canvas class="spark" id="fngSpark" aria-hidden="true"></canvas>
+      <div class="muted" style="font-size:12px;margin-top:6px">30-day history</div>
+    </section>
+
+    <section class="card reveal">
+      <h2>Combined BTC + ETH</h2>
+      <div style="display:grid;gap:9px">
+        <div><span class="muted" style="font-size:12px">Market cap (both)</span><div style="font-size:20px;font-weight:700" id="combMcap">—</div></div>
+        <div><span class="muted" style="font-size:12px">24h volume (both)</span><div style="font-size:20px;font-weight:700" id="combVol">—</div></div>
+        <div><span class="muted" style="font-size:12px">BTC share of the two</span><div style="font-size:20px;font-weight:700" id="btcShare">—</div></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid cols2" style="margin-top:14px">
+    <section class="card reveal">
+      <h2>BTC Network — mempool.space</h2>
+      <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-top:0;padding-top:0;border-top:0">
+        <div><span>Block height</span><b id="mpHeight">—</b></div>
+        <div><span>Mempool txs</span><b id="mpCount">—</b></div>
+        <div><span>Mempool size</span><b id="mpVsize">—</b></div>
+        <div><span>Fastest fee</span><b id="mpFast">—</b></div>
+        <div><span>30 min fee</span><b id="mpHalf">—</b></div>
+        <div><span>1 hr fee</span><b id="mpHour">—</b></div>
+      </div>
+      <div class="muted" id="mpUpdated" style="margin-top:12px;font-size:12px">Fees in sat/vB · Loading…</div>
+    </section>
+
+    <section class="card reveal">
+      <h2>Derivatives — Deribit perpetuals</h2>
+      <div id="derivBody" class="muted">Loading…</div>
+    </section>
+  </div>
+
+  <section class="card reveal" style="margin-top:14px" aria-label="Market context">
+    <h2>Market Context</h2>
+    <div class="stats" style="margin-top:0;padding-top:0;border-top:0">
+      <div><span>Total market cap</span><b id="mcTotal">—</b></div>
+      <div><span>24h volume</span><b id="mcVol">—</b></div>
+      <div><span>BTC dominance</span><b id="mcBtcDom">—</b></div>
+      <div><span>ETH dominance</span><b id="mcEthDom">—</b></div>
+    </div>
+    <div class="muted" id="mcChange" style="margin-top:12px;font-size:12.5px">24h market cap change: —</div>
+  </section>
+
+  <section class="card reveal" style="margin-top:14px" aria-label="Order book and last trades">
+    <h2>Order Book &amp; Last Trades <span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0">· Kraken WebSocket, live</span></h2>
+    <div class="controls" style="margin:0 0 12px">
+      <label>Depth <select id="bookDepthSel" aria-label="Book depth levels">
+        <option value="5">5 levels</option><option value="10" selected>10 levels</option>
+        <option value="25">25 levels</option><option value="50">50 levels</option></select></label>
+      <label>Trades <select id="tradesCountSel" aria-label="Trades to show">
+        <option value="5">5 trades</option><option value="10" selected>10 trades</option>
+        <option value="25">25 trades</option><option value="50">50 trades</option></select></label>
+      <button id="freezeBookBtn" aria-pressed="false">Freeze book</button>
+      <span class="muted" id="bookMeta" style="font-size:12.5px">Connecting…</span>
+    </div>
+    <div class="book-grid" id="bookGrid"><p class="muted" style="margin:0">Connecting to Kraken WebSocket…</p></div>
+  </section>
+
+  <section class="card reveal" style="margin-top:14px" aria-label="Settings">
+    <h2>Settings <span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0">· saved locally</span></h2>
+    <div class="controls" style="margin:0">
+      <label>Currency <select id="fiatSel" aria-label="Display currency">
+        <option value="USD">USD ($)</option><option value="EUR">EUR (€)</option><option value="GBP">GBP (£)</option></select></label>
+      <label>Theme <select id="themeSel" aria-label="Theme">
+        <option value="dark">Dark</option><option value="light">Light</option></select></label>
+      <label>Big trade ≥ <input type="number" step="any" min="0" id="bigTradeInput" value="50000" style="width:110px"> USD</label>
+      <button id="notifBtn">Enable notifications</button>
+      <span class="muted" id="notifStatus" style="font-size:12.5px"></span>
+    </div>
+    <div class="muted" id="fxNote" style="font-size:12.5px;margin-top:8px"></div>
+  </section>
+
+  <div class="grid cols2" style="margin-top:14px">
+    <section class="card reveal">
+      <h2>Holdings</h2>
+      <form class="form" id="portfolioForm">
+        <label>BTC amount<input type="number" step="any" min="0" id="btcQty" placeholder="0.00"></label>
+        <label>BTC avg cost (USD)<input type="number" step="any" min="0" id="btcCost" placeholder="0.00"></label>
+        <label>ETH amount<input type="number" step="any" min="0" id="ethQty" placeholder="0.00"></label>
+        <label>ETH avg cost (USD)<input type="number" step="any" min="0" id="ethCost" placeholder="0.00"></label>
+        <div class="row wide">
+          <button class="primary" type="submit">Save holdings</button>
+          <button type="button" id="clearHoldings">Clear</button>
+          <span class="muted" style="font-size:12.5px">Saved locally in your browser only.</span>
+        </div>
+      </form>
+      <div class="alloc-bar" aria-hidden="true"><i id="allocBtc" style="background:var(--btc);width:50%"></i><i id="allocEth" style="background:var(--eth);width:50%"></i></div>
+      <div class="ind-row" style="margin-top:0;padding-top:0;border-top:0">
+        <div><span>Total value</span><b id="pfTotal">—</b></div>
+        <div><span>P / L</span><b id="pfPnl">—</b></div>
+        <div><span>BTC share</span><b id="pfBtcShare">—</b></div>
+        <div><span>ETH share</span><b id="pfEthShare">—</b></div>
+      </div>
+      <div class="muted" id="pfDetail" style="margin-top:12px;font-size:12.5px">Enter amounts to see value and profit / loss.</div>
+    </section>
+
+    <section class="card reveal">
+      <h2>Price Alerts</h2>
+      <form class="form" id="alertForm">
+        <label>Coin
+          <select id="alertCoin"><option>BTC</option><option>ETH</option></select>
+        </label>
+        <label>Trigger
+          <select id="alertDir"><option value="above">Above</option><option value="below">Below</option></select>
+        </label>
+        <label class="wide">Price (USD)<input type="number" step="any" min="0" required id="alertPrice" placeholder="e.g. 60000"></label>
+        <div class="row wide"><button class="primary" type="submit">Add alert</button></div>
+      </form>
+      <div id="alertList" style="margin-top:14px"></div>
+    </section>
+  </div>
+
+  <section class="card reveal" style="margin-top:14px" aria-label="Comparison">
+    <h2>Comparison — BTC vs ETH</h2>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Metric</th><th>BTC</th><th>ETH</th><th>Leader</th></tr></thead>
+      <tbody id="compareBody"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+    </table>
+    </div>
+  </section>
+
+  <footer>
+    Sources: <a href="https://api.kraken.com/0/public/Ticker" target="_blank" rel="noopener">Kraken public API</a> (primary prices &amp; candles) ·
+    <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a> (market cap / enrichment fallback) ·
+    <a href="https://www.alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener">alternative.me</a> (Fear &amp; Greed) ·
+    <a href="https://mempool.space/" target="_blank" rel="noopener">mempool.space</a> (BTC mempool) ·
+    <a href="https://www.deribit.com/" target="_blank" rel="noopener">Deribit</a> (perpetuals).
+    If a source is rate-limited or geo-blocked the dashboard falls back and keeps the last good data, marked stale.
+    Not financial advice.
+  </footer>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const COINS = {
+  BTC: { kraken: "XBTUSD", code: "XBT", cg: "bitcoin", color: "#f7931a", glyph: "₿", name: "Bitcoin" },
+  ETH: { kraken: "ETHUSD", code: "ETH", cg: "ethereum", color: "#8a9cff", glyph: "Ξ", name: "Ethereum" },
+};
+const RANGES = { "24h": { interval: 60, count: 24, days: 1 }, "7d": { interval: 240, count: 42, days: 7 }, "30d": { interval: 1440, count: 30, days: 30 }, "90d": { interval: 1440, count: 90, days: 90 }, "1y": { interval: 1440, count: 365, days: 365 } };
+const state = { tickers: {}, markets: {}, candles: [], activeCoin: "BTC", range: "7d", paused: false,
+  intervalMs: 60000, lastSync: null, source: null, lastEnrich: 0, lastFng: 0, prevPrices: {}, timer: null, hover: null,
+  kpiAnimated: false, chartAnimStart: 0, sparklines: {}, longReturns: {}, lastLongReturns: 0,
+  chartMode: "line", overlay: {}, health: {},
+  ws: null, wsReconnect: null, wsBackoff: 1000, wsLastRender: 0, wsLastBookRender: 0,
+  book: {}, mempool: null, lastMempool: 0, marketCtx: null, lastMarketCtx: 0,
+  derivatives: {}, lastDeriv: 0, fngHistory: [],
+  bookDepth: 10, tradesShown: 10, bookFrozen: false,
+  logScale: false, fiat: "USD", fx: { USD: 1, EUR: 1, GBP: 1 }, fxLoaded: false, lastFx: 0,
+  bigTradeUsd: 50000, cgBlockedUntil: 0, wsConnected: false };
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+// Count a number up/down to `target` over ~600ms, reusing the last value in dataset.
+function animateValue(el, target, format) {
+  if (!el || !isFinite(target)) return;
+  const from = parseFloat(el.dataset.value);
+  if (!isFinite(from) || reduceMotion || from === target) { el.textContent = format(target); el.dataset.value = target; return; }
+  cancelAnimationFrame(el._animId); const t0 = performance.now(), dur = 600;
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur), v = from + (target - from) * easeOutCubic(p);
+    el.textContent = format(v);
+    if (p < 1) el._animId = requestAnimationFrame(step); else el.dataset.value = target;
+  };
+  el._animId = requestAnimationFrame(step);
+}
+
+// Prices are stored in USD; display converts via FX rates (Frankfurter, 1:1 until loaded).
+const fiatRate = () => state.fxLoaded ? (state.fx[state.fiat] || 1) : 1;
+const fmtMoney = (n, d = 2) => n == null || !isFinite(n) ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: state.fxLoaded ? state.fiat : "USD", minimumFractionDigits: d, maximumFractionDigits: d }).format(n * fiatRate());
+const fmtMoneyCompact = n => n == null || !isFinite(n) ? "—" : ({ USD: "$", EUR: "€", GBP: "£" }[state.fxLoaded ? state.fiat : "USD"]) + fmtCompact(n * fiatRate());
+const fmtCompact = n => n == null || !isFinite(n) ? "—" : new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(n);
+const fmtPct = n => n == null || !isFinite(n) ? "—" : (n >= 0 ? "+" : "") + n.toFixed(2) + "%";
+const pctClass = n => n == null || !isFinite(n) ? "muted" : n >= 0 ? "up" : "down";
+const fmtTime = ts => ts ? new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+const fmtDate = ts => new Date(ts * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+async function fetchJson(url, timeout = 12000) {
+  const t0 = performance.now();
+  const isCg = url.includes("api.coingecko.com");
+  // Circuit-breaker: after a 429, stop hammering CoinGecko for 5 minutes.
+  if (isCg && Date.now() < state.cgBlockedUntil) throw new Error("CoinGecko rate-limited (circuit open)");
+  const ctrl = new AbortController(); const id = setTimeout(() => ctrl.abort(), timeout);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } });
+    if (r.status === 429 && isCg) { state.cgBlockedUntil = Date.now() + 5 * 60 * 1000; recordHealth("CoinGecko", false, "rate-limited — retrying in 5 min"); }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return { data: await r.json(), ms: Math.round(performance.now() - t0) };
+  } finally { clearTimeout(id); }
+}
+// JSON-RPC POST (Deribit public API).
+async function fetchJsonRpc(url, method, params, timeout = 12000) {
+  const t0 = performance.now();
+  const ctrl = new AbortController(); const id = setTimeout(() => ctrl.abort(), timeout);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    if (data.error) throw new Error(data.error.message || "RPC error");
+    return { data: data.result, ms: Math.round(performance.now() - t0) };
+  } finally { clearTimeout(id); }
+}
+function toast(msg) {
+  const el = document.createElement("div"); el.className = "toast"; el.textContent = msg;
+  $("#toasts").appendChild(el);
+  setTimeout(() => { el.classList.add("leaving"); setTimeout(() => el.remove(), 320); }, 6000);
+}
+function setStatus(mode, label) {
+  const dot = $("#liveDot"); dot.className = "dot" + (mode === "paused" ? " paused" : mode === "error" ? " error" : "");
+  $("#liveLabel").textContent = label;
+}
+function recordHealth(name, ok, detail) {
+  state.health[name] = { ok, at: Date.now(), detail: detail || "" }; renderHealth();
+}
+function renderHealth() {
+  const el = $("#healthBar"); if (!el) return;
+  el.innerHTML = ["Kraken", "Kraken WS", "CoinGecko", "Fear & Greed", "mempool.space", "Deribit"].map(name => {
+    const h = state.health[name];
+    const status = !h ? "Unknown" : `${h.ok ? "OK" : "Failed"} · ${fmtTime(h.at)}${h.detail ? " · " + esc(h.detail) : ""}`;
+    return `<span class="health-item ${!h ? "" : h.ok ? "ok" : "fail"}"><i></i><b>${name}</b><span>${status}</span></span>`;
+  }).join("");
+}
+
+/* ---------- Data: tickers ---------- */
+async function loadTickers() {
+  // Primary: Kraken (both coins, one call)
+  try {
+    const { data, ms } = await fetchJson("https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD");
+    if (data.error?.length) throw new Error(data.error.join(", "));
+    // REST `o` is only today's opening price and `p` is VWAP, so fetch hourly
+    // OHLC in parallel to get the true price 24h ago for the change %.
+    const price24Ago = {};
+    await Promise.allSettled(Object.entries(COINS).map(async ([sym, meta]) => {
+      try {
+        const { data: oc } = await fetchJson(`https://api.kraken.com/0/public/OHLC?pair=${meta.kraken}&interval=60`);
+        const key = Object.keys(oc.result || {}).find(k => !k.startsWith("last"));
+        const cs = oc.result[key] || [];
+        if (cs.length > 24) price24Ago[sym] = +cs[cs.length - 25][4];
+      } catch { /* change % falls back to today's open below */ }
+    }));
+    for (const [sym, meta] of Object.entries(COINS)) {
+      // Kraken keys are e.g. XXBTZUSD / XETHZUSD (note: XBT, not BTC).
+      const key = Object.keys(data.result || {}).find(k => k.includes(meta.code));
+      const t = data.result[key]; if (!t) continue;
+      const last = parseFloat(t.c[0]), open = price24Ago[sym] || parseFloat(t.o);
+      state.tickers[sym] = { price: last, open, changePct: open ? (last - open) / open * 100 : null,
+        high: parseFloat(t.h[1]), low: parseFloat(t.l[1]), volumeCoin: parseFloat(t.v[1]),
+        volumeUsd: parseFloat(t.v[1]) * last, lastUpdated: Date.now() };
+    }
+    if (state.tickers.BTC || state.tickers.ETH) {
+      state.source = "Kraken"; $("#latencyLabel").textContent = ms + " ms"; recordHealth("Kraken", true, ms + " ms"); return true;
+    }
+    throw new Error("No Kraken ticker data");
+  } catch (e) { recordHealth("Kraken", false, e.message); console.warn("Kraken ticker failed, trying CoinGecko:", e); }
+  // Fallback: CoinGecko markets
+  try {
+    const { data, ms } = await fetchJson("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum&price_change_percentage=1h,24h,7d,30d");
+    for (const m of data) {
+      const sym = m.symbol.toUpperCase();
+      const last = m.current_price;
+      state.tickers[sym] = { price: last, open: last, changePct: m.price_change_percentage_24h ?? null,
+        high: m.high_24h, low: m.low_24h, volumeCoin: null, volumeUsd: m.total_volume, lastUpdated: Date.now() };
+      state.markets[sym] = m;
+    }
+    state.source = "CoinGecko (fallback)"; $("#latencyLabel").textContent = ms + " ms"; recordHealth("CoinGecko", true, ms + " ms"); return true;
+  } catch (e) { recordHealth("CoinGecko", false, e.message); console.error("All ticker sources failed:", e); return false; }
+}
+
+/* ---------- Data: enrichment (market cap etc., throttled) ---------- */
+async function loadEnrichment(force = false) {
+  if (!force && Date.now() - state.lastEnrich < 5 * 60 * 1000) return;
+  try {
+    const { data, ms } = await fetchJson("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum&price_change_percentage=1h,24h,7d,30d");
+    for (const m of data) state.markets[m.symbol.toUpperCase()] = m;
+    state.lastEnrich = Date.now(); recordHealth("CoinGecko", true, ms + " ms");
+  } catch (e) { recordHealth("CoinGecko", false, e.message); console.warn("Enrichment failed (kept previous):", e.message); }
+}
+async function loadFearGreed(force = false) {
+  if (!force && Date.now() - state.lastFng < 10 * 60 * 1000) return;
+  try {
+    const { data, ms } = await fetchJson("https://api.alternative.me/fng/?limit=30");
+    const d = data.data?.[0]; if (!d) { recordHealth("Fear & Greed", false, "empty response"); return; }
+    $("#fngVal").textContent = d.value; $("#fngLabel").textContent = d.value_classification + " · updated " + fmtDate(+d.timestamp);
+    $("#fngMarker").style.left = d.value + "%";
+    if (Array.isArray(data.data)) state.fngHistory = [...data.data].reverse().map(x => +x.value);
+    state.lastFng = Date.now(); recordHealth("Fear & Greed", true, ms + " ms"); drawFngSpark();
+  } catch (e) { recordHealth("Fear & Greed", false, e.message); console.warn("Fear & Greed failed:", e.message); }
+}
+
+/* ---------- Data: BTC network (mempool.space) ---------- */
+async function loadMempool(force = false) {
+  if (!force && Date.now() - state.lastMempool < 60 * 1000) return;
+  const [height, mempool, fees] = await Promise.allSettled([
+    fetchJson("https://mempool.space/api/blocks/tip/height"),
+    fetchJson("https://mempool.space/api/mempool"),
+    fetchJson("https://mempool.space/api/v1/fees/recommended"),
+  ]);
+  const ok = height.status === "fulfilled" || mempool.status === "fulfilled" || fees.status === "fulfilled";
+  const m = state.mempool || {};
+  if (height.status === "fulfilled") m.height = height.value.data;
+  if (mempool.status === "fulfilled") { m.count = mempool.value.data.count; m.vsize = mempool.value.data.vsize; m.totalFee = mempool.value.data.total_fee; }
+  if (fees.status === "fulfilled") Object.assign(m, { fastestFee: fees.value.data.fastestFee, halfHourFee: fees.value.data.halfHourFee, hourFee: fees.value.data.hourFee, economyFee: fees.value.data.economyFee, minimumFee: fees.value.data.minimumFee });
+  m.at = Date.now(); state.mempool = m; state.lastMempool = Date.now();
+  recordHealth("mempool.space", ok, ok ? "" : "all endpoints failed"); renderMempool();
+}
+function renderMempool() {
+  const m = state.mempool; if (!m) return;
+  const fee = v => v == null ? "—" : v + " sat/vB";
+  $("#mpHeight").textContent = m.height ?? "—";
+  $("#mpCount").textContent = m.count != null ? fmtCompact(m.count) : "—";
+  $("#mpVsize").textContent = m.vsize != null ? fmtCompact(m.vsize) + " vB" : "—";
+  $("#mpFast").textContent = fee(m.fastestFee); $("#mpHalf").textContent = fee(m.halfHourFee); $("#mpHour").textContent = fee(m.hourFee);
+  $("#mpUpdated").textContent = `Fees in sat/vB · ${m.economyFee != null ? "Economy " + m.economyFee + " · Minimum " + m.minimumFee + " · " : ""}Updated ${m.at ? fmtTime(m.at) : "—"}`;
+}
+
+/* ---------- Data: global market context (CoinGecko) ---------- */
+async function loadMarketContext(force = false) {
+  if (!force && Date.now() - state.lastMarketCtx < 5 * 60 * 1000) return;
+  try {
+    const { data, ms } = await fetchJson("https://api.coingecko.com/api/v3/global");
+    state.marketCtx = data.data; state.lastMarketCtx = Date.now();
+    recordHealth("CoinGecko", true, ms + " ms"); renderMarketCtx();
+  } catch (e) { console.warn("Market context failed:", e.message); }
+}
+function renderMarketCtx() {
+  const d = state.marketCtx; if (!d) return;
+  $("#mcTotal").textContent = fmtMoneyCompact(d.total_market_cap?.usd);
+  $("#mcVol").textContent = fmtMoneyCompact(d.total_volume?.usd);
+  $("#mcBtcDom").textContent = d.market_cap_percentage?.btc != null ? d.market_cap_percentage.btc.toFixed(1) + "%" : "—";
+  $("#mcEthDom").textContent = d.market_cap_percentage?.eth != null ? d.market_cap_percentage.eth.toFixed(1) + "%" : "—";
+  const chg = d.market_cap_change_percentage_24h_usd;
+  $("#mcChange").innerHTML = `24h market cap change: ${chg == null ? "—" : `<span class="${pctClass(chg)}">${fmtPct(chg)}</span>`}`;
+}
+
+/* ---------- Data: derivatives (Deribit perpetuals) ---------- */
+async function loadDerivatives(force = false) {
+  if (!force && Date.now() - state.lastDeriv < 60 * 1000) return;
+  let anyOk = false, lastMs = null;
+  for (const sym of Object.keys(COINS)) {
+    try {
+      const { data, ms } = await fetchJsonRpc("https://www.deribit.com/api/v2/public/get_order_book", "public/get_order_book", { instrument_name: sym + "-PERPETUAL", depth: 1 });
+      state.derivatives[sym] = { markPrice: data.mark_price, lastPrice: data.last_price, indexPrice: data.index_price,
+        funding8h: data.funding_8h, currentFunding: data.current_funding, openInterest: data.open_interest,
+        bestBid: data.best_bid_price, bestAsk: data.best_ask_price, at: Date.now() };
+      anyOk = true; lastMs = ms;
+    } catch (e) { console.warn("Derivatives failed for", sym, e.message); }
+  }
+  state.lastDeriv = Date.now();
+  recordHealth("Deribit", anyOk, anyOk ? lastMs + " ms" : "both perpetuals failed");
+  renderDerivatives();
+}
+function renderDerivatives() {
+  const el = $("#derivBody"); const rows = Object.entries(COINS).map(([sym, meta]) => {
+    const d = state.derivatives[sym]; if (!d) return "";
+    const ann = d.funding8h != null ? d.funding8h * 3 * 365 * 100 : null; // 8h funding, annualised
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><b>${meta.name} (${sym}) perpetual</b><span class="muted" style="font-size:12px">${d.at ? fmtTime(d.at) : ""}</span></div>
+      <div class="ind-row" style="margin-top:8px;padding-top:8px;border-top:0">
+        <div><span>Mark price</span><b>${fmtMoney(d.markPrice)}</b></div>
+        <div><span>Funding 8h</span><b class="${pctClass(d.funding8h != null ? d.funding8h * 100 : null)}">${d.funding8h != null ? fmtPct(d.funding8h * 100) : "—"}</b></div>
+        <div><span>Annualised</span><b class="${pctClass(ann)}">${ann != null ? fmtPct(ann) : "—"}</b></div>
+        <div><span>Open interest</span><b>${d.openInterest != null ? fmtCompact(d.openInterest) + " USD" : "—"}</b></div>
+      </div></div>`;
+  }).join("");
+  el.classList.remove("muted");
+  el.innerHTML = rows || '<span class="muted">Derivatives unavailable — Deribit unreachable.</span>';
+}
+
+/* ---------- Data: candles ---------- */
+async function loadChart() {
+  const sym = state.activeCoin, cfg = RANGES[state.range];
+  $("#chartMeta").textContent = "Loading candles…";
+  try {
+    const { data, ms } = await fetchJson(`https://api.kraken.com/0/public/OHLC?pair=${COINS[sym].kraken}&interval=${cfg.interval}`);
+    const key = Object.keys(data.result || {}).find(k => !k.startsWith("last"));
+    if (!data.result[key]) throw new Error("No OHLC data");
+    state.candles = data.result[key].slice(-cfg.count).map(c => ({ t: +c[0], o: +c[1], h: +c[2], l: +c[3], c: +c[4], v: +c[5] }));
+    $("#chartMeta").textContent = `Kraken · ${sym} · ${state.range} · ${state.candles.length} candles · updated ${fmtTime(Date.now())}`;
+    recordHealth("Kraken", true, ms + " ms");
+  } catch (e) {
+    recordHealth("Kraken", false, e.message); console.warn("Kraken OHLC failed, trying CoinGecko:", e);
+    try {
+      const { data, ms } = await fetchJson(`https://api.coingecko.com/api/v3/coins/${COINS[sym].cg}/market_chart?vs_currency=usd&days=${cfg.days}`);
+      state.candles = (data.prices || []).map(([t, p]) => ({ t: Math.round(t / 1000), o: p, h: p, l: p, c: p, v: 0 }));
+      $("#chartMeta").textContent = `CoinGecko (fallback) · ${sym} · ${state.range} · ${state.candles.length} points`;
+      recordHealth("CoinGecko", true, ms + " ms");
+    } catch (e2) { recordHealth("CoinGecko", false, e2.message); console.error("Chart sources failed:", e2); $("#chartMeta").textContent = "Chart unavailable — sources unreachable"; state.candles = []; }
+  }
+  state.chartAnimStart = performance.now(); // restart draw-in on new coin/range/data
+  renderChart(); renderIndicators();
+}
+
+/* ---------- Sparklines (24h hourly closes) ---------- */
+async function fetchSpark(sym) {
+  try {
+    const { data } = await fetchJson(`https://api.kraken.com/0/public/OHLC?pair=${COINS[sym].kraken}&interval=60`);
+    const key = Object.keys(data.result || {}).find(k => !k.startsWith("last"));
+    return data.result[key].slice(-24).map(c => +c[4]);
+  } catch (e) {
+    const { data } = await fetchJson(`https://api.coingecko.com/api/v3/coins/${COINS[sym].cg}/market_chart?vs_currency=usd&days=1&interval=hourly`);
+    return (data.prices || []).slice(-24).map(([, p]) => p);
+  }
+}
+async function loadSparklines() {
+  const results = await Promise.allSettled(Object.keys(COINS).map(async sym => [sym, await fetchSpark(sym)]));
+  for (const r of results) if (r.status === "fulfilled" && r.value[1]?.length >= 2) state.sparklines[r.value[0]] = r.value[1];
+}
+
+/* ---------- Long returns: 90d & YTD from Kraken daily candles (throttled) ---------- */
+async function loadLongReturns(force = false) {
+  if (!force && Date.now() - state.lastLongReturns < 10 * 60 * 1000) return;
+  const jan1 = Math.floor(Date.UTC(new Date().getUTCFullYear(), 0, 1) / 1000);
+  for (const [sym, meta] of Object.entries(COINS)) {
+    try {
+      const { data } = await fetchJson(`https://api.kraken.com/0/public/OHLC?pair=${meta.kraken}&interval=1440`);
+      const key = Object.keys(data.result || {}).find(k => !k.startsWith("last"));
+      const c = (data.result[key] || []).map(x => ({ t: +x[0], c: +x[4] }));
+      if (c.length < 2) continue;
+      const last = c.at(-1);
+      const ago = (days) => { const ref = c.find(x => x.t >= last.t - days * 86400); return ref ? (last.c / ref.c - 1) * 100 : null; };
+      const ytdRef = c.find(x => x.t >= jan1);
+      state.longReturns[sym] = { "90d": ago(90), ytd: ytdRef ? (last.c / ytdRef.c - 1) * 100 : null };
+    } catch (e) { console.warn("Long returns failed for", sym, e.message); }
+  }
+  state.lastLongReturns = Date.now();
+}
+
+/* ---------- Overlay: both coins normalized to 100 ---------- */
+async function loadOverlay() {
+  const cfg = RANGES[state.range];
+  const fetchOne = async sym => {
+    try {
+      const { data } = await fetchJson(`https://api.kraken.com/0/public/OHLC?pair=${COINS[sym].kraken}&interval=${cfg.interval}`);
+      const key = Object.keys(data.result || {}).find(k => !k.startsWith("last"));
+      if (!data.result[key]) throw new Error("No OHLC data");
+      return data.result[key].slice(-cfg.count).map(c => ({ t: +c[0], o: +c[1], h: +c[2], l: +c[3], c: +c[4], v: +c[5] }));
+    } catch (e) {
+      const { data } = await fetchJson(`https://api.coingecko.com/api/v3/coins/${COINS[sym].cg}/market_chart?vs_currency=usd&days=${cfg.days}`);
+      return (data.prices || []).map(([t, p]) => ({ t: Math.round(t / 1000), o: p, h: p, l: p, c: p, v: 0 }));
+    }
+  };
+  try {
+    const [btc, eth] = await Promise.all([fetchOne("BTC"), fetchOne("ETH")]);
+    state.overlay = { BTC: btc, ETH: eth };
+    $("#chartMeta").textContent = `Overlay · ${state.range} · normalized to 100 · updated ${fmtTime(Date.now())}`;
+  } catch (e) {
+    console.error("Overlay failed:", e); state.overlay = {};
+    $("#chartMeta").textContent = "Overlay unavailable — sources unreachable";
+  }
+  state.chartAnimStart = performance.now();
+  renderChart();
+}
+
+/* ---------- Indicators ---------- */
+function rsi(closes, period = 14) {
+  if (closes.length < period + 1) return null;
+  let gains = 0, losses = 0;
+  for (let i = closes.length - period; i < closes.length; i++) { const d = closes[i] - closes[i - 1]; if (d > 0) gains += d; else losses -= d; }
+  const rs = losses === 0 ? 100 : (gains / period) / (losses / period);
+  return 100 - 100 / (1 + rs);
+}
+function sma(values, n) { return values.length < n ? null : values.slice(-n).reduce((a, b) => a + b, 0) / n; }
+function volatility(closes) {
+  if (closes.length < 3) return null;
+  const rets = closes.slice(1).map((c, i) => Math.log(c / closes[i]));
+  const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+  return Math.sqrt(rets.reduce((a, b) => a + (b - mean) ** 2, 0) / (rets.length - 1)) * 100;
+}
+
+/* ---------- Rendering ---------- */
+const cssVar = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+// Price-axis mapping: linear, or log when state.logScale (min must be > 0).
+function priceScale(min, max, padT, ih) {
+  const log = state.logScale && min > 0;
+  const Y = v => padT + (1 - (log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min))) * ih;
+  const gridVal = g => log ? min * Math.pow(max / min, g / 4) : min + (max - min) * g / 4;
+  return { Y, gridVal };
+}
+function renderKpis() {
+  const enter = state.kpiAnimated ? "" : " enter"; state.kpiAnimated = true;
+  $("#kpis").innerHTML = Object.entries(COINS).map(([sym, meta]) => {
+    const t = state.tickers[sym], m = state.markets[sym];
+    const flash = state.prevPrices[sym] && t ? (t.price > state.prevPrices[sym] ? "flash-up" : t.price < state.prevPrices[sym] ? "flash-down" : "") : "";
+    return `<article class="card${enter}">
+      <div class="coin-head"><span class="badge ${sym.toLowerCase()}">${meta.glyph}</span>
+        <div><b>${meta.name} (${sym})</b><span>${m ? "Market cap rank #" + m.market_cap_rank : "Spot price"}</span></div>
+        <span style="margin-left:auto" class="muted">${t ? fmtTime(t.lastUpdated) : ""}</span></div>
+      <div class="price ${flash}">${t ? fmtMoney(t.price) : "—"}</div>
+      <div><span class="change ${pctClass(t?.changePct)}">${t ? fmtPct(t.changePct) : "—"}</span>
+      <span class="muted"> in 24h</span></div>
+      <canvas class="spark" data-spark="${sym}" aria-hidden="true"></canvas>
+      <div class="stats">
+        <div><span>24h High</span><b>${t ? fmtMoney(t.high) : "—"}</b></div>
+        <div><span>24h Low</span><b>${t ? fmtMoney(t.low) : "—"}</b></div>
+        <div><span>24h Volume</span><b>${m ? fmtMoneyCompact(m.total_volume) : (t ? fmtMoneyCompact(t.volumeUsd) : "—")}</b></div>
+        <div><span>Market Cap</span><b>${m ? fmtMoneyCompact(m.market_cap) : "—"}</b></div>
+      </div></article>`;
+  }).join("");
+  for (const sym of Object.keys(COINS)) if (state.tickers[sym]) state.prevPrices[sym] = state.tickers[sym].price;
+  setTimeout(() => $$(".price").forEach(el => el.classList.remove("flash-up", "flash-down")), 900);
+  drawSparks();
+}
+function drawSparks() {
+  for (const canvas of $$("[data-spark]")) {
+    const data = state.sparklines[canvas.dataset.spark];
+    const ctx = canvas.getContext("2d"), dpr = window.devicePixelRatio || 1;
+    const W = canvas.clientWidth, H = canvas.clientHeight; if (!W || !data || data.length < 2) continue;
+    canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const min = Math.min(...data), max = Math.max(...data), span = max - min || 1;
+    const X = i => 2 + (i / (data.length - 1)) * (W - 4), Y = v => 4 + (1 - (v - min) / span) * (H - 8);
+    const color = data.at(-1) >= data[0] ? "#22c55e" : "#f43f5e";
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, color + "55"); grad.addColorStop(1, color + "00");
+    ctx.beginPath(); data.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+    ctx.lineTo(X(data.length - 1), H); ctx.lineTo(X(0), H); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+    ctx.beginPath(); data.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.beginPath(); ctx.arc(X(data.length - 1), Y(data.at(-1)), 3, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+  }
+}
+function drawFngSpark() {
+  const canvas = $("#fngSpark"), data = state.fngHistory;
+  if (!canvas || !data || data.length < 2) return;
+  const ctx = canvas.getContext("2d"), dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight; if (!W) return;
+  canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const min = 0, max = 100;
+  const X = i => 2 + (i / (data.length - 1)) * (W - 4), Y = v => 4 + (1 - (v - min) / (max - min)) * (H - 8);
+  const last = data.at(-1), color = last < 30 ? "#f43f5e" : last > 70 ? "#22c55e" : "#8b98a9";
+  ctx.beginPath(); data.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.lineJoin = "round"; ctx.stroke();
+  ctx.beginPath(); ctx.arc(X(data.length - 1), Y(last), 3, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+}
+
+/* ---------- Order book & last trades (Kraken WebSocket) ---------- */
+const fmtQty = v => (+v).toLocaleString([], { maximumFractionDigits: 4 });
+function sideRows(rows, isBid) {
+  // Cumulative size + USD notional walking outward from the best level.
+  let cum = 0, cumUsd = 0;
+  const data = rows.map(([p, v]) => { cum += +v; cumUsd += +p * +v; return { p: +p, v: +v, cum, cumUsd }; });
+  const maxCum = data.at(-1)?.cumUsd || 1;
+  const color = isBid ? "34,197,94" : "244,63,94";
+  return data.map(r => `<tr style="background:linear-gradient(90deg, rgba(${color},.16) 0%, rgba(${color},.16) ${(r.cumUsd / maxCum * 100).toFixed(1)}%, transparent ${(r.cumUsd / maxCum * 100).toFixed(1)}%)">
+    <td class="${isBid ? "up" : "down"}">${fmtMoney(r.p)}</td><td>${fmtQty(r.v)}</td>
+    <td>${fmtQty(r.cum)}</td><td>${fmtMoneyCompact(r.cumUsd)}</td></tr>`).join("");
+}
+function renderBook() {
+  if (state.bookFrozen) return;
+  const el = $("#bookGrid");
+  const panels = Object.entries(COINS).map(([sym, meta]) => {
+    const b = state.book[sym];
+    if (!b || (!b.bids.length && !b.asks.length && !b.trades.length))
+      return `<div class="book-panel"><h3>${meta.glyph} ${sym} — waiting for stream…</h3></div>`;
+    const bids = b.bids.slice(0, state.bookDepth), asks = b.asks.slice(0, state.bookDepth);
+    const bestBid = bids[0]?.[0], bestAsk = asks[0]?.[0];
+    const spread = bestBid && bestAsk ? +bestAsk - +bestBid : null;
+    const mid = bestBid && bestAsk ? (+bestBid + +bestAsk) / 2 : null;
+    const bidUsd = bids.reduce((s, [p, v]) => s + +p * +v, 0), askUsd = asks.reduce((s, [p, v]) => s + +p * +v, 0);
+    const imb = bidUsd + askUsd ? (bidUsd - askUsd) / (bidUsd + askUsd) * 100 : 0; // + = bid-heavy
+    const sideTable = (title, rows, isBid) => `<div><h3 style="font-size:11px">${title}</h3>
+      <div class="tbl-scroll"><table><thead><tr><th>Price</th><th>Size</th><th>Total</th><th>USD</th></tr></thead><tbody>${sideRows(rows, isBid)}</tbody></table></div></div>`;
+    const shown = b.trades.slice(0, state.tradesShown);
+    const tradeRows = shown.map((t, i) => {
+      const big = +t[0] * +t[1] >= state.bigTradeUsd;
+      return `<tr class="${[i === 0 ? "trade-new" : "", big ? "big-trade" : ""].join(" ").trim()}">
+      <td class="muted">${fmtTime(+t[2] * 1000)}</td>
+      <td class="${t[3] === "b" ? "up" : "down"}">${big ? "★ " : ""}${fmtMoney(+t[0])}</td>
+      <td>${fmtQty(t[1])}</td><td>${fmtMoneyCompact(+t[0] * +t[1])}</td>
+      <td class="${t[3] === "b" ? "up" : "down"}">${t[3] === "b" ? "Buy" : "Sell"}</td></tr>`;
+    }).join("");
+    const buys = b.trades.filter(t => t[3] === "b"), sells = b.trades.filter(t => t[3] === "s");
+    const buyUsd = buys.reduce((s, t) => s + +t[0] * +t[1], 0), sellUsd = sells.reduce((s, t) => s + +t[0] * +t[1], 0);
+    const totalQty = b.trades.reduce((s, t) => s + +t[1], 0);
+    const vwap = totalQty ? b.trades.reduce((s, t) => s + +t[0] * +t[1], 0) / totalQty : null;
+    return `<div class="book-panel">
+      <h3>${meta.glyph} ${sym} · ${state.bookDepth} levels</h3>
+      <div class="ind-row" style="margin-top:0;padding-top:0;border-top:0">
+        <div><span>Mid</span><b>${mid ? fmtMoney(mid) : "—"}</b></div>
+        <div><span>Spread</span><b>${spread != null ? fmtMoney(spread) + ` (${(spread / +bestBid * 10000).toFixed(1)} bps)` : "—"}</b></div>
+        <div><span>Liquidity</span><b>${fmtMoneyCompact(bidUsd + askUsd)}</b></div>
+      </div>
+      <div style="margin-top:10px"><span class="muted" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.05em">Imbalance ${imb >= 0 ? "· bid-heavy" : "· ask-heavy"} ${imb.toFixed(0)}%</span>
+        <div class="imb-bar" style="margin-top:6px"><i style="width:${(50 + imb / 2).toFixed(1)}%;background:var(--up)"></i><i style="flex:1;background:var(--down)"></i></div></div>
+      <div class="book-cols">${sideTable("Bids", bids, true)}${sideTable("Asks", asks, false)}</div>
+      <h3 style="margin-top:16px">Depth (cumulative USD, full 100 levels)</h3>
+      <canvas class="depth-chart" data-depth="${sym}" aria-hidden="true"></canvas>
+      <h3 style="margin-top:16px">Last trades · ${shown.length}/${b.trades.length} shown <span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0">· ★ ≥ ${fmtMoney(state.bigTradeUsd, 0)}</span></h3>
+      <div class="tbl-scroll"><table><thead><tr><th>Time</th><th>Price</th><th>Size</th><th>USD</th><th>Side</th></tr></thead><tbody>${tradeRows || '<tr><td colspan="5" class="muted">No trades yet</td></tr>'}</tbody></table></div>
+      <div class="muted" style="font-size:12px;margin-top:8px">Buys ${fmtMoneyCompact(buyUsd)} (${buys.length}) · Sells ${fmtMoneyCompact(sellUsd)} (${sells.length}) · VWAP ${vwap ? fmtMoney(vwap) : "—"} · CVD ${b.cvd != null ? `<span class="${b.cvd >= 0 ? "up" : "down"}">${b.cvd >= 0 ? "+" : ""}${fmtQty(b.cvd)} ${sym} (${fmtMoneyCompact(b.cvdUsd)})</span>` : "—"}</div>
+      <canvas class="cvd-chart" data-cvd="${sym}" aria-hidden="true"></canvas>
+    </div>`;
+  }).join("");
+  el.innerHTML = panels;
+  for (const [sym] of Object.entries(COINS)) {
+    const b = state.book[sym];
+    const dc = el.querySelector(`[data-depth="${sym}"]`); if (dc && b) drawDepthChart(dc, b);
+    const cc = el.querySelector(`[data-cvd="${sym}"]`); if (cc && b?.cvdHistory?.length > 1) drawCvdSpark(cc, b.cvdHistory);
+  }
+  const metaEl = $("#bookMeta"); if (metaEl) metaEl.textContent = `Depth 100 · Kraken WS · updated ${fmtTime(Date.now())}${state.bookFrozen ? " · FROZEN" : ""}`;
+}
+function drawDepthChart(canvas, b) {
+  if (!b.bids.length || !b.asks.length) return;
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight; if (!W) return;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const cum = rows => { let s = 0; return rows.map(([p, v]) => [ +p, s += +p * +v ]); };
+  const bidPts = cum(b.bids), askPts = cum(b.asks);
+  const mid = (bidPts[0][0] + askPts[0][0]) / 2;
+  const pMin = bidPts.at(-1)[0], pMax = askPts.at(-1)[0];
+  const maxUsd = Math.max(bidPts.at(-1)[1], askPts.at(-1)[1]) || 1;
+  const X = p => 4 + ((p - pMin) / (pMax - pMin)) * (W - 8), Y = u => H - 4 - (u / maxUsd) * (H - 12);
+  const area = (pts, color) => {
+    ctx.beginPath(); ctx.moveTo(X(mid), Y(0));
+    pts.forEach(([p, u]) => ctx.lineTo(X(p), Y(u)));
+    ctx.lineTo(X(pts.at(-1)[0]), Y(0)); ctx.closePath();
+    ctx.fillStyle = color.replace("1)", ".28)"); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(X(mid), Y(0)); pts.forEach(([p, u]) => ctx.lineTo(X(p), Y(u))); ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
+  };
+  area(bidPts, "rgba(34,197,94,1)"); area(askPts, "rgba(244,63,94,1)");
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = cssVar("--muted"); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(X(mid), 4); ctx.lineTo(X(mid), H - 4); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = cssVar("--faint"); ctx.font = "10px sans-serif";
+  ctx.fillText(fmtMoney(pMin, 0), 6, H - 6); ctx.textAlign = "right"; ctx.fillText(fmtMoney(pMax, 0), W - 6, H - 6); ctx.textAlign = "left";
+}
+function drawCvdSpark(canvas, data) {
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight; if (!W) return;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const min = Math.min(0, ...data), max = Math.max(0, ...data), span = max - min || 1;
+  const X = i => 2 + (i / (data.length - 1)) * (W - 4), Y = v => 3 + (1 - (v - min) / span) * (H - 6);
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = cssVar("--border"); ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(W, Y(0)); ctx.stroke(); ctx.setLineDash([]);
+  const last = data.at(-1);
+  ctx.beginPath(); data.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+  ctx.strokeStyle = last >= 0 ? "#22c55e" : "#f43f5e"; ctx.lineWidth = 1.5; ctx.lineJoin = "round"; ctx.stroke();
+}
+
+/* ---------- Kraken WebSocket v1: ticker + book + trades, auto-reconnect ---------- */
+const WS_PAIR_TO_SYM = { "XBT/USD": "BTC", "ETH/USD": "ETH" };
+function connectWS() {
+  if (state.ws && (state.ws.readyState === WebSocket.OPEN || state.ws.readyState === WebSocket.CONNECTING)) return;
+  clearTimeout(state.wsReconnect);
+  let ws;
+  try { ws = new WebSocket("wss://ws.kraken.com"); } catch (e) { scheduleWSReconnect(); return; }
+  state.ws = ws;
+  ws.onopen = () => {
+    state.wsBackoff = 1000; recordHealth("Kraken WS", true, "connected"); setWsStatus(true);
+    ws.send(JSON.stringify({ event: "subscribe", pair: ["XBT/USD", "ETH/USD"], subscription: { name: "ticker" } }));
+    ws.send(JSON.stringify({ event: "subscribe", pair: ["XBT/USD", "ETH/USD"], subscription: { name: "book", depth: 100 } }));
+    ws.send(JSON.stringify({ event: "subscribe", pair: ["XBT/USD", "ETH/USD"], subscription: { name: "trade" } }));
+  };
+  ws.onmessage = e => { try { handleWSMessage(JSON.parse(e.data)); } catch { /* ignore malformed frames */ } };
+  ws.onclose = () => { state.ws = null; recordHealth("Kraken WS", false, "disconnected — retrying"); setWsStatus(false); scheduleWSReconnect(); };
+  ws.onerror = () => { recordHealth("Kraken WS", false, "socket error"); setWsStatus(false); };
+}
+function setWsStatus(connected) {
+  state.wsConnected = connected;
+  const el = $("#wsStatus"); if (!el) return;
+  el.textContent = connected ? "WS: Connected" : "WS: Reconnecting…";
+  el.className = connected ? "up" : "down";
+}
+// Paint the current (incomplete) candle from WS ticks so the chart tracks live prices.
+function updateLiveCandle(sym, price) {
+  if (state.chartMode === "overlay" || sym !== state.activeCoin || state.paused) return;
+  const c = state.candles; if (!c.length) return;
+  const cfg = RANGES[state.range]; if (!cfg) return;
+  const bucket = Math.floor(Date.now() / 1000 / (cfg.interval * 60)) * (cfg.interval * 60);
+  const last = c[c.length - 1];
+  if (last.t >= bucket) { last.c = price; last.h = Math.max(last.h, price); last.l = Math.min(last.l, price); }
+  else if (last.t < bucket) { c.push({ t: bucket, o: last.c, h: price, l: price, c: price, v: 0 }); if (c.length > cfg.count) c.shift(); }
+}
+function scheduleWSReconnect() {
+  clearTimeout(state.wsReconnect);
+  state.wsReconnect = setTimeout(connectWS, state.wsBackoff);
+  state.wsBackoff = Math.min(state.wsBackoff * 2, 30000);
+}
+function mergeBook(side, updates, isBid) {
+  for (const [price, qty] of updates) {
+    const i = side.findIndex(([p]) => +p === +price);
+    if (+qty === 0) { if (i >= 0) side.splice(i, 1); }
+    else if (i >= 0) side[i] = [price, qty];
+    else side.push([price, qty]);
+  }
+  side.sort((a, b) => isBid ? +b[0] - +a[0] : +a[0] - +b[0]);
+  return side.slice(0, 100);
+}
+function handleWSMessage(msg) {
+  if (!Array.isArray(msg)) return; // subscriptionStatus / systemStatus / heartbeat
+  const [, data, channel, pair] = msg, sym = WS_PAIR_TO_SYM[pair]; if (!sym) return;
+  if (channel === "ticker" && data?.c) {
+    const last = parseFloat(data.c[0]);
+    // NOTE: data.p is VWAP, not % change. The 24h opening price is data.o[1].
+    const open24 = parseFloat(data.o?.[1] ?? last);
+    state.tickers[sym] = { price: last, open: open24,
+      changePct: open24 ? (last - open24) / open24 * 100 : null,
+      high: parseFloat(data.h?.[1] ?? last), low: parseFloat(data.l?.[1] ?? last),
+      volumeCoin: parseFloat(data.v?.[1] ?? 0), volumeUsd: parseFloat(data.v?.[1] ?? 0) * last,
+      lastUpdated: Date.now() };
+    state.source = "Kraken (WS)";
+    if (!state.paused && Date.now() - state.wsLastRender >= 1000) {
+      state.wsLastRender = Date.now();
+      $("#updatedLabel").textContent = fmtTime(Date.now());
+      $("#sourceLabel").textContent = "Kraken (WS)";
+      updateLiveCandle(sym, last); renderChart(); renderIndicators();
+      renderKpis(); renderOverview(); renderPortfolio(); checkAlerts();
+    }
+  } else if (channel === "book-100") {
+    const b = state.book[sym] = state.book[sym] || { bids: [], asks: [], trades: [] };
+    if (data.as || data.bs) {
+      b.asks = (data.as || []).filter(([, v]) => +v > 0).map(([p, v]) => [p, v]);
+      b.bids = (data.bs || []).filter(([, v]) => +v > 0).map(([p, v]) => [p, v]);
+    }
+    if (data.a) b.asks = mergeBook(b.asks, data.a, false);
+    if (data.b) b.bids = mergeBook(b.bids, data.b, true);
+    if (Date.now() - state.wsLastBookRender >= 2000) { state.wsLastBookRender = Date.now(); renderBook(); }
+  } else if (channel === "trade" && Array.isArray(data)) {
+    const b = state.book[sym] = state.book[sym] || { bids: [], asks: [], trades: [], cvd: 0, cvdUsd: 0, cvdHistory: [] };
+    b.trades = [...data].reverse().concat(b.trades).slice(0, 50);
+    for (const t of data) { // CVD: buys +, sells − (session totals since page load)
+      const sign = t[3] === "b" ? 1 : -1;
+      b.cvd = (b.cvd || 0) + sign * +t[1]; b.cvdUsd = (b.cvdUsd || 0) + sign * +t[0] * +t[1];
+    }
+    b.cvdHistory = (b.cvdHistory || []).concat(b.cvd).slice(-60);
+    if (Date.now() - state.wsLastBookRender >= 2000) { state.wsLastBookRender = Date.now(); renderBook(); }
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) connectWS(); });
+
+/* Book controls: depth / trades shown / freeze (stream keeps running while frozen). */
+$("#bookDepthSel").addEventListener("change", e => { state.bookDepth = +e.target.value; renderBook(); });
+$("#tradesCountSel").addEventListener("change", e => { state.tradesShown = +e.target.value; renderBook(); });
+$("#freezeBookBtn").addEventListener("click", e => {
+  state.bookFrozen = !state.bookFrozen;
+  e.currentTarget.textContent = state.bookFrozen ? "Resume book" : "Freeze book";
+  e.currentTarget.setAttribute("aria-pressed", String(state.bookFrozen));
+  if (!state.bookFrozen) renderBook();
+});
+
+function renderReturns() {
+  const rows = [
+    ["1h", s => pctField(state.markets[s], "1h")],
+    ["24h", s => pctField(state.markets[s], "24h")],
+    ["7d", s => pctField(state.markets[s], "7d")],
+    ["30d", s => pctField(state.markets[s], "30d")],
+    ["90d", s => state.longReturns[s]?.["90d"] ?? null],
+    ["YTD", s => state.longReturns[s]?.ytd ?? null],
+  ];
+  $("#returnsBody").innerHTML = rows.map(([label, pick]) => {
+    const bv = pick("BTC"), ev = pick("ETH");
+    const fmt = v => v == null || !isFinite(v) ? "—" : `<span class="${pctClass(v)}">${fmtPct(v)}</span>`;
+    const leader = bv == null || !isFinite(bv) || ev == null || !isFinite(ev) ? "—" : bv === ev ? "Tie" : bv > ev ? "BTC" : "ETH";
+    return `<tr><th>${label}</th><td>${fmt(bv)}</td><td>${fmt(ev)}</td><td>${leader}</td></tr>`;
+  }).join("");
+}
+function renderIndicators() {
+  const c = state.candles, el = $("#indicators");
+  if (!c.length) { el.innerHTML = '<span class="muted">No candle data.</span>'; return; }
+  const closes = c.map(x => x.c), first = c[0], last = c.at(-1);
+  const change = (last.c - first.o) / first.o * 100, high = Math.max(...c.map(x => x.h)), low = Math.min(...c.map(x => x.l));
+  const r = rsi(closes), vol = volatility(closes), s20 = sma(closes, 20), s7 = sma(closes, 7);
+  const trend = s20 == null ? "—" : last.c > s20 ? "Above SMA20 · bullish bias" : "Below SMA20 · bearish bias";
+  const rsiTxt = r == null ? "—" : r.toFixed(1) + (r >= 70 ? " · Overbought" : r <= 30 ? " · Oversold" : "");
+  el.innerHTML = `
+    <div><span>Period</span><b>${fmtMoney(first.o)} → ${fmtMoney(last.c)}</b></div>
+    <div><span>Change</span><b class="${pctClass(change)}">${fmtPct(change)}</b></div>
+    <div><span>Range</span><b>${fmtMoney(low)} – ${fmtMoney(high)}</b></div>
+    <div><span>Volatility</span><b>${vol == null ? "—" : vol.toFixed(2) + "% / candle"}</b></div>
+    <div><span>RSI(14)</span><b>${rsiTxt}</b></div>
+    <div><span>SMA 7 / 20</span><b>${s7 ? fmtMoney(s7) : "—"} / ${s20 ? fmtMoney(s20) : "—"}</b></div>
+    <div><span>Trend</span><b>${trend}</b></div>`;
+}
+function renderChart() {
+  const canvas = $("#chart"), ctx = canvas.getContext("2d"), dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight; if (!W) return;
+  canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  $("#overlayLegend").style.display = state.chartMode === "overlay" ? "flex" : "none";
+  if (state.chartMode === "overlay") return drawOverlay(ctx, W, H);
+  if (state.chartMode === "candles") return drawCandles(ctx, W, H);
+  const c = state.candles; if (c.length < 2) { ctx.fillStyle = "#8b98a9"; ctx.font = "13px sans-serif"; ctx.fillText("No chart data available", 16, 30); return; }
+  const padL = 64, padR = 14, padT = 16, padB = 28, iw = W - padL - padR, ih = H - padT - padB;
+  const min = Math.min(...c.map(x => x.l)) * 0.9995, max = Math.max(...c.map(x => x.h)) * 1.0005;
+  const X = i => padL + (i / (c.length - 1)) * iw, { Y, gridVal } = priceScale(min, max, padT, ih);
+  ctx.strokeStyle = cssVar("--border"); ctx.fillStyle = cssVar("--faint"); ctx.font = "11px sans-serif"; ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) { const v = gridVal(g), y = Y(v);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillText(fmtMoney(v, v >= 1000 ? 0 : 2), 8, y + 4); }
+  for (let g = 0; g < 5; g++) { const i = Math.round(g * (c.length - 1) / 4); ctx.fillText(fmtDate(c[i].t), X(i) - 22, H - 8); }
+  const color = COINS[state.activeCoin].color, up = c.at(-1).c >= c[0].o;
+  // Draw-in: reveal left→right over 750ms on new data; hover / reduced motion shows the full chart.
+  const elapsed = performance.now() - state.chartAnimStart;
+  const animating = !reduceMotion && state.hover == null && elapsed < 750;
+  const progress = animating ? easeOutCubic(elapsed / 750) : 1;
+  const pts = c.slice(0, Math.max(2, Math.floor(progress * (c.length - 1)) + 1));
+  const grad = ctx.createLinearGradient(0, padT, 0, H - padB);
+  grad.addColorStop(0, up ? "rgba(34,197,94,.28)" : "rgba(244,63,94,.22)"); grad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(i), Y(p.c)) : ctx.moveTo(X(i), Y(p.c)));
+  ctx.lineTo(X(pts.length - 1), H - padB); ctx.lineTo(X(0), H - padB); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(i), Y(p.c)) : ctx.moveTo(X(i), Y(p.c)));
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
+  if (!animating) {
+    const last = c.at(-1);
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = "#8b98a9"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, Y(last.c)); ctx.lineTo(W - padR, Y(last.c)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(X(c.length - 1), Y(last.c), 4, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+  }
+  if (animating) requestAnimationFrame(renderChart);
+  if (state.hover != null && c[state.hover]) {
+    const i = state.hover, p = c[i];
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = "#e6edf3";
+    ctx.beginPath(); ctx.moveTo(X(i), padT); ctx.lineTo(X(i), H - padB); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(X(i), Y(p.c), 5, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill();
+    const tip = $("#tooltip"); tip.style.display = "block";
+    tip.innerHTML = `<b>${fmtDate(p.t)}</b><br>Open ${fmtMoney(p.o)}<br>High ${fmtMoney(p.h)}<br>Low ${fmtMoney(p.l)}<br><b>Close ${fmtMoney(p.c)}</b>`;
+    tip.style.left = Math.min(Math.max(X(i) + 12, 8), W - 150) + "px"; tip.style.top = Math.max(Y(p.c) - 20, 8) + "px";
+  } else $("#tooltip").style.display = "none";
+}
+function drawCandles(ctx, W, H) {
+  const c = state.candles;
+  if (c.length < 2) { ctx.fillStyle = "#8b98a9"; ctx.font = "13px sans-serif"; ctx.fillText("No chart data available", 16, 30); return; }
+  const padL = 64, padR = 14, padT = 16, padB = 28, volH = 48, iw = W - padL - padR;
+  const ih = H - padT - padB - volH - 8, volTop = H - padB - volH;
+  const min = Math.min(...c.map(x => x.l)) * 0.9995, max = Math.max(...c.map(x => x.h)) * 1.0005;
+  const X = i => padL + (i / (c.length - 1)) * iw, { Y, gridVal } = priceScale(min, max, padT, ih);
+  const elapsed = performance.now() - state.chartAnimStart;
+  const progress = (!reduceMotion && state.hover == null && elapsed < 750) ? easeOutCubic(elapsed / 750) : 1;
+  const pts = c.slice(0, Math.max(2, Math.floor(progress * (c.length - 1)) + 1));
+  ctx.strokeStyle = cssVar("--border"); ctx.fillStyle = cssVar("--faint"); ctx.font = "11px sans-serif"; ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) { const v = gridVal(g), y = Y(v);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillText(fmtMoney(v, v >= 1000 ? 0 : 2), 8, y + 4); }
+  for (let g = 0; g < 5; g++) { const i = Math.round(g * (c.length - 1) / 4); ctx.fillText(fmtDate(c[i].t), X(i) - 22, H - 8); }
+  const maxV = Math.max(...pts.map(x => x.v), 1), bw = Math.max(2, (iw / c.length) * 0.6);
+  pts.forEach((p, i) => {
+    const up = p.c >= p.o, col = up ? "#22c55e" : "#f43f5e", x = X(i) - bw / 2;
+    ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(X(i), Y(p.h)); ctx.lineTo(X(i), Y(p.l)); ctx.stroke();
+    ctx.fillStyle = col; ctx.fillRect(x, Y(Math.max(p.o, p.c)), bw, Math.max(1, Math.abs(Y(p.o) - Y(p.c))));
+    if (p.v) { ctx.globalAlpha = 0.55; ctx.fillRect(x, volTop + volH - (p.v / maxV) * volH, bw, (p.v / maxV) * volH); ctx.globalAlpha = 1; }
+  });
+  if (progress < 1) requestAnimationFrame(renderChart);
+  if (state.hover != null && c[state.hover]) {
+    const i = state.hover, p = c[i];
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = "#e6edf3";
+    ctx.beginPath(); ctx.moveTo(X(i), padT); ctx.lineTo(X(i), H - padB); ctx.stroke(); ctx.setLineDash([]);
+    const tip = $("#tooltip"); tip.style.display = "block";
+    tip.innerHTML = `<b>${fmtDate(p.t)}</b><br>Open ${fmtMoney(p.o)}<br>High ${fmtMoney(p.h)}<br>Low ${fmtMoney(p.l)}<br><b>Close ${fmtMoney(p.c)}</b>`;
+    tip.style.left = Math.min(Math.max(X(i) + 12, 8), W - 150) + "px"; tip.style.top = Math.max(Y(p.c) - 20, 8) + "px";
+  } else $("#tooltip").style.display = "none";
+}
+function drawOverlay(ctx, W, H) {
+  const series = ["BTC", "ETH"].map(sym => state.overlay[sym]).filter(a => a?.length >= 2);
+  if (series.length < 2) { ctx.fillStyle = "#8b98a9"; ctx.font = "13px sans-serif"; ctx.fillText("Overlay data unavailable", 16, 30); return; }
+  const n = Math.min(...series.map(a => a.length));
+  const norm = series.map(a => a.slice(0, n).map(x => x.c / a[0].c * 100));
+  const padL = 56, padR = 14, padT = 16, padB = 28, iw = W - padL - padR, ih = H - padT - padB;
+  const all = norm.flat(), min = Math.min(...all) * 0.999, max = Math.max(...all) * 1.001;
+  const X = i => padL + (i / (n - 1)) * iw, Y = v => padT + (1 - (v - min) / (max - min)) * ih;
+  $("#overlayLegend").innerHTML = ["BTC", "ETH"].map(sym =>
+    `<span><span style="display:inline-block;width:10px;height:3px;background:${COINS[sym].color};vertical-align:middle;margin-right:6px"></span>${sym} (${norm[["BTC","ETH"].indexOf(sym)].at(-1).toFixed(1)})</span>`).join("");
+  ctx.strokeStyle = cssVar("--border"); ctx.fillStyle = cssVar("--faint"); ctx.font = "11px sans-serif"; ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) { const v = min + (max - min) * g / 4, y = Y(v);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillText(v.toFixed(1), 12, y + 4); }
+  for (let g = 0; g < 5; g++) { const i = Math.round(g * (n - 1) / 4); ctx.fillText(fmtDate(series[0][i].t), X(i) - 22, H - 8); }
+  const elapsed = performance.now() - state.chartAnimStart;
+  const progress = (!reduceMotion && state.hover == null && elapsed < 750) ? easeOutCubic(elapsed / 750) : 1;
+  const upto = Math.max(2, Math.floor(progress * (n - 1)) + 1);
+  norm.forEach((vals, s) => {
+    ctx.beginPath(); vals.slice(0, upto).forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+    ctx.strokeStyle = COINS[["BTC", "ETH"][s]].color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
+  });
+  if (progress < 1) requestAnimationFrame(renderChart);
+  if (state.hover != null && state.hover < n) {
+    const i = state.hover;
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = "#e6edf3";
+    ctx.beginPath(); ctx.moveTo(X(i), padT); ctx.lineTo(X(i), H - padB); ctx.stroke(); ctx.setLineDash([]);
+    norm.forEach((vals, s) => { ctx.beginPath(); ctx.arc(X(i), Y(vals[i]), 5, 0, Math.PI * 2); ctx.fillStyle = COINS[["BTC", "ETH"][s]].color; ctx.fill(); });
+    const tip = $("#tooltip"); tip.style.display = "block";
+    tip.innerHTML = `<b>${fmtDate(series[0][i].t)}</b><br>BTC ${norm[0][i].toFixed(2)}<br>ETH ${norm[1][i].toFixed(2)}<br><span class="muted">rebased to 100</span>`;
+    tip.style.left = Math.min(Math.max(X(i) + 12, 8), W - 150) + "px"; tip.style.top = Math.max(Y(norm[0][i]) - 20, 8) + "px";
+  } else $("#tooltip").style.display = "none";
+}
+function renderOverview() {
+  const b = state.tickers.BTC, e = state.tickers.ETH;
+  if (b && e) {
+    animateValue($("#ratioVal"), b.price / e.price, v => v.toFixed(4) + " ETH");
+    animateValue($("#ethInBtc"), e.price / b.price, v => v.toFixed(6) + " BTC");
+  }
+  $("#ratioBtc24").innerHTML = b ? `<span class="${pctClass(b.changePct)}">${fmtPct(b.changePct)}</span>` : "—";
+  $("#ratioEth24").innerHTML = e ? `<span class="${pctClass(e.changePct)}">${fmtPct(e.changePct)}</span>` : "—";
+  const mb = state.markets.BTC?.market_cap, me = state.markets.ETH?.market_cap;
+  if (mb && me) {
+    animateValue($("#combMcap"), mb + me, fmtMoneyCompact);
+    animateValue($("#btcShare"), mb / (mb + me) * 100, v => v.toFixed(1) + "%");
+  }
+  const vb = b?.volumeUsd, ve = e?.volumeUsd; if (vb && ve) animateValue($("#combVol"), vb + ve, fmtMoneyCompact);
+}
+// CoinGecko returns e.g. price_change_percentage_7d_in_currency (newer API) — accept either form.
+const pctField = (m, key) => m?.["price_change_percentage_" + key + "_in_currency"] ?? m?.["price_change_percentage_" + key];
+function renderTable() {
+  const rows = [
+    ["Price", s => state.tickers[s] ? fmtMoney(state.tickers[s].price) : "—", s => state.tickers[s]?.price],
+    ["24h change", s => state.tickers[s] ? `<span class="${pctClass(state.tickers[s].changePct)}">${fmtPct(state.tickers[s].changePct)}</span>` : "—", s => state.tickers[s]?.changePct],
+    ["7d change", s => state.markets[s] ? `<span class="${pctClass(pctField(state.markets[s], "7d"))}">${fmtPct(pctField(state.markets[s], "7d"))}</span>` : "—", s => pctField(state.markets[s], "7d")],
+    ["30d change", s => state.markets[s] ? `<span class="${pctClass(pctField(state.markets[s], "30d"))}">${fmtPct(pctField(state.markets[s], "30d"))}</span>` : "—", s => pctField(state.markets[s], "30d")],
+    ["24h high / low", s => state.tickers[s] ? `${fmtMoney(state.tickers[s].high)} / ${fmtMoney(state.tickers[s].low)}` : "—", null],
+    ["24h volume", s => state.tickers[s] ? fmtMoneyCompact(state.tickers[s].volumeUsd) : "—", s => state.tickers[s]?.volumeUsd],
+    ["Market cap", s => state.markets[s] ? fmtMoneyCompact(state.markets[s].market_cap) : "—", s => state.markets[s]?.market_cap],
+    ["Circulating supply", s => state.markets[s] ? fmtCompact(state.markets[s].circulating_supply) + " " + s : "—", null],
+    ["ATH", s => state.markets[s] ? fmtMoney(state.markets[s].ath, 0) + ` (${fmtPct(state.markets[s].ath_change_percentage)})` : "—", s => state.markets[s]?.ath],
+  ];
+  $("#compareBody").innerHTML = rows.map(([label, fmt, pick]) => {
+    const bv = pick?.("BTC"), ev = pick?.("ETH");
+    const leader = bv == null || ev == null ? "—" : bv === ev ? "Tie" : bv > ev ? "BTC" : "ETH";
+    return `<tr><th>${label}</th><td>${fmt("BTC")}</td><td>${fmt("ETH")}</td><td>${leader}</td></tr>`;
+  }).join("");
+}
+
+/* ---------- Holdings & alerts ---------- */
+function renderPortfolio() {
+  const h = store.get("cryptoDash.portfolio", { btcQty: "", btcCost: "", ethQty: "", ethCost: "" });
+  $("#btcQty").value = h.btcQty; $("#btcCost").value = h.btcCost; $("#ethQty").value = h.ethQty; $("#ethCost").value = h.ethCost;
+  const calc = (qty, cost, sym) => { const q = parseFloat(qty) || 0, p = state.tickers[sym]?.price;
+    return { q, value: p ? q * p : 0, cost: q * (parseFloat(cost) || 0), price: p }; };
+  const B = calc(h.btcQty, h.btcCost, "BTC"), E = calc(h.ethQty, h.ethCost, "ETH");
+  const total = B.value + E.value, cost = B.cost + E.cost, pnl = total - cost;
+  if (total) animateValue($("#pfTotal"), total, fmtMoney);
+  $("#pfPnl").innerHTML = total ? `<span class="${pctClass(pnl)}">${pnl >= 0 ? "+" : ""}${fmtMoney(pnl)}${cost ? ` (${fmtPct(pnl / cost * 100)})` : ""}</span>` : "—";
+  if (total) {
+    animateValue($("#pfBtcShare"), B.value / total * 100, v => v.toFixed(1) + "%");
+    animateValue($("#pfEthShare"), E.value / total * 100, v => v.toFixed(1) + "%");
+  }
+  $("#allocBtc").style.width = total ? (B.value / total * 100) + "%" : "50%";
+  $("#allocEth").style.width = total ? (E.value / total * 100) + "%" : "50%";
+  $("#pfDetail").textContent = total
+    ? `BTC: ${B.q} ${B.price ? "× " + fmtMoney(B.price) : ""} = ${fmtMoney(B.value)}  ·  ETH: ${E.q} ${E.price ? "× " + fmtMoney(E.price) : ""} = ${fmtMoney(E.value)}${cost ? `  ·  Cost basis ${fmtMoney(cost)}` : ""}`
+    : "Enter amounts to see value and profit / loss.";
+}
+function renderAlerts() {
+  const list = store.get("cryptoDash.alerts", []);
+  $("#alertList").innerHTML = list.length ? list.map((a, i) => `
+    <div class="alert-item"><div><b>${a.coin}</b> ${a.dir} <b>${fmtMoney(a.price)}</b>
+      <div class="muted" style="font-size:12px">${a.triggered ? "Triggered " + fmtTime(a.triggeredAt) : "Waiting…"}</div></div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="pill ${a.triggered ? "done" : "wait"}">${a.triggered ? "Done" : "Active"}</span>
+      <button class="del" data-del="${i}">Remove</button></div></div>`).join("")
+    : '<p class="muted" style="margin:0">No alerts yet. Add one above — it will fire within about a second of the price crossing your level.</p>';
+  $$("#alertList [data-del]").forEach(btn => btn.onclick = () => {
+    const l = store.get("cryptoDash.alerts", []); l.splice(+btn.dataset.del, 1); store.set("cryptoDash.alerts", l); renderAlerts();
+  });
+}
+function checkAlerts() {
+  const list = store.get("cryptoDash.alerts", []); let changed = false;
+  for (const a of list) { if (a.triggered) continue; const p = state.tickers[a.coin]?.price;
+    if (p && ((a.dir === "above" && p >= a.price) || (a.dir === "below" && p <= a.price))) {
+      a.triggered = true; a.triggeredAt = Date.now(); changed = true;
+      toast(`Alert: ${a.coin} is ${a.dir} ${fmtMoney(a.price)} — now ${fmtMoney(p)}`);
+      try {
+        if ("Notification" in window && Notification.permission === "granted")
+          new Notification(`Crypto alert: ${a.coin} ${a.dir} ${fmtMoney(a.price)}`, { body: `Now ${fmtMoney(p)}`, tag: "crypto-" + a.coin + "-" + a.dir });
+      } catch (e) { /* notifications unavailable */ }
+    } }
+  if (changed) { store.set("cryptoDash.alerts", list); renderAlerts(); }
+}
+
+/* ---------- FX rates for fiat display (Frankfurter primary, CoinGecko fallback; throttled 10 min) ---------- */
+async function loadFx(force = false) {
+  if (!force && Date.now() - state.lastFx < 10 * 60 * 1000) return;
+  try {
+    const { data } = await fetchJson("https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,GBP");
+    if (!data.rates?.EUR || !data.rates?.GBP) throw new Error("bad FX response");
+    state.fx = { USD: 1, EUR: +data.rates.EUR, GBP: +data.rates.GBP };
+  } catch (e1) {
+    // Fallback: derive EUR/GBP from CoinGecko BTC price (trips the CG circuit-breaker on 429).
+    try {
+      const { data } = await fetchJson("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd,eur,gbp");
+      const usd = data.bitcoin?.usd; if (!usd) throw new Error("no USD price");
+      state.fx = { USD: 1, EUR: data.bitcoin.eur / usd, GBP: data.bitcoin.gbp / usd };
+    } catch (e2) { console.warn("FX rates failed (keeping USD display):", e1.message, "|", e2.message); updateFxNote(); return; }
+  }
+  state.fxLoaded = true; state.lastFx = Date.now(); updateFxNote();
+}
+function updateFxNote() {
+  const el = $("#fxNote"); if (!el) return;
+  el.textContent = state.fiat !== "USD" && !state.fxLoaded ? "FX rates unavailable — showing USD prices until rates load." : "";
+}
+
+/* ---------- Orchestration ---------- */
+async function refresh({ chart = false, forceData = false } = {}) {
+  if (state.paused && !chart) return;
+  $("#refreshBtn").classList.add("busy");
+  setStatus("live", "Updating…");
+  const ok = await loadTickers();
+  if (ok) {
+    state.lastSync = Date.now(); $("#updatedLabel").textContent = fmtTime(state.lastSync);
+    if (state.source) $("#sourceLabel").textContent = state.source;
+    setStatus(state.paused ? "paused" : "live", state.paused ? "Paused" : "Live");
+    $("#banner").className = "banner";
+    await Promise.allSettled([loadEnrichment(forceData), loadFearGreed(), loadSparklines(), loadLongReturns(),
+      loadMempool(forceData), loadMarketContext(forceData), loadDerivatives(forceData), loadFx(forceData)]);
+    // State-backed renderers run unconditionally so a failed/throttled fetch
+    // still re-renders (e.g. after a fiat change) from the last good data.
+    renderMempool(); renderMarketCtx(); renderDerivatives();
+    renderKpis(); renderOverview(); renderTable(); renderReturns(); renderPortfolio(); checkAlerts();
+  } else {
+    setStatus("error", "Stale data");
+    const b = $("#banner"); b.className = "banner show";
+    b.textContent = "⚠ Price sources unreachable — showing the last good data. Retry automatically on the next refresh, or hit Refresh.";
+  }
+  const needChart = chart || (state.chartMode === "overlay" ? !state.overlay.BTC?.length : !state.candles.length);
+  if (needChart) { if (state.chartMode === "overlay") await loadOverlay(); else await loadChart(); }
+  else if (Math.floor(Date.now() / 300000) !== state._lastChartMinute) {
+    state._lastChartMinute = Math.floor(Date.now() / 300000);
+    if (state.chartMode === "overlay") await loadOverlay(); else await loadChart();
+  }
+  $("#refreshBtn").classList.remove("busy");
+}
+function restartTimer() { clearInterval(state.timer); state.timer = setInterval(() => refresh(), state.intervalMs); }
+
+/* ---------- Shareable URL state: #coin=BTC&range=1y&view=candles&fiat=EUR&theme=light ---------- */
+function readUrlState() {
+  try {
+    const p = new URLSearchParams(location.hash.slice(1)); if (!p.size) return null;
+    const out = {};
+    if (p.has("coin") && COINS[p.get("coin")]) out.activeCoin = p.get("coin");
+    if (p.has("range") && RANGES[p.get("range")]) out.range = p.get("range");
+    if (["line", "candles", "overlay"].includes(p.get("view"))) out.chartMode = p.get("view");
+    if (["USD", "EUR", "GBP"].includes(p.get("fiat"))) out.fiat = p.get("fiat");
+    if (["dark", "light"].includes(p.get("theme"))) out.theme = p.get("theme");
+    return Object.keys(out).length ? out : null;
+  } catch { return null; }
+}
+function writeUrlState() {
+  try {
+    const p = new URLSearchParams({ coin: state.activeCoin, range: state.range, view: state.chartMode,
+      fiat: state.fiat, theme: document.body.classList.contains("light") ? "light" : "dark" });
+    history.replaceState(null, "", "#" + p.toString());
+  } catch { /* file:// or history blocked — view state still works */ }
+}
+function selectCoin(sym) {
+  $$("[data-coin]").forEach(x => x.classList.toggle("active", x.dataset.coin === sym));
+  state.activeCoin = sym; $("#chartTitle").textContent = `${COINS[sym].name} (${sym}) — Price Chart`;
+  writeUrlState();
+  if (state.chartMode === "overlay") renderChart(); else loadChart();
+}
+function selectRange(r) {
+  $$("[data-range]").forEach(x => x.classList.toggle("active", x.dataset.range === r));
+  state.range = r; writeUrlState();
+  if (state.chartMode === "overlay") loadOverlay(); else loadChart();
+}
+function selectView(v) {
+  $$("[data-view]").forEach(x => x.classList.toggle("active", x.dataset.view === v));
+  state.chartMode = v; writeUrlState();
+  if (v === "overlay") loadOverlay(); else loadChart();
+}
+function togglePause() {
+  state.paused = !state.paused;
+  const btn = $("#pauseBtn");
+  btn.textContent = state.paused ? "Resume live updates" : "Pause live updates";
+  btn.setAttribute("aria-pressed", state.paused);
+  setStatus(state.paused ? "paused" : "live", state.paused ? "Paused" : "Live");
+  if (!state.paused) refresh({ chart: true });
+}
+$("#logScaleBtn").onclick = e => {
+  state.logScale = !state.logScale;
+  e.currentTarget.setAttribute("aria-pressed", String(state.logScale));
+  e.currentTarget.classList.toggle("active", state.logScale);
+  renderChart();
+};
+/* ---------- Settings (persisted in localStorage) ---------- */
+function saveSettings() {
+  store.set("cryptoDash.settings", { fiat: state.fiat, theme: document.body.classList.contains("light") ? "light" : "dark",
+    bigTradeUsd: state.bigTradeUsd, intervalMs: state.intervalMs });
+}
+function applySettings() {
+  const s = store.get("cryptoDash.settings", {});
+  state.fiat = ["USD", "EUR", "GBP"].includes(s.fiat) ? s.fiat : "USD";
+  state.bigTradeUsd = Number.isFinite(+s.bigTradeUsd) && +s.bigTradeUsd > 0 ? +s.bigTradeUsd : 50000;
+  if (s.theme === "light") document.body.classList.add("light");
+  if (Number.isFinite(+s.intervalMs) && +s.intervalMs >= 15000) state.intervalMs = +s.intervalMs;
+  $("#fiatSel").value = state.fiat;
+  $("#themeSel").value = document.body.classList.contains("light") ? "light" : "dark";
+  $("#bigTradeInput").value = state.bigTradeUsd;
+  const iv = $("#intervalSel"); if ([...iv.options].some(o => +o.value === state.intervalMs)) iv.value = String(state.intervalMs);
+  // URL state wins over saved settings so shared links restore the exact view.
+  const u = readUrlState();
+  if (u) {
+    if (u.activeCoin) state.activeCoin = u.activeCoin;
+    if (u.range) state.range = u.range;
+    if (u.chartMode) state.chartMode = u.chartMode;
+    if (u.fiat) { state.fiat = u.fiat; $("#fiatSel").value = u.fiat; }
+    if (u.theme) { document.body.classList.toggle("light", u.theme === "light"); $("#themeSel").value = u.theme; }
+    $$("[data-coin]").forEach(x => x.classList.toggle("active", x.dataset.coin === state.activeCoin));
+    $$("[data-range]").forEach(x => x.classList.toggle("active", x.dataset.range === state.range));
+    $$("[data-view]").forEach(x => x.classList.toggle("active", x.dataset.view === state.chartMode));
+    $("#chartTitle").textContent = `${COINS[state.activeCoin].name} (${state.activeCoin}) — Price Chart`;
+  }
+  updateNotifStatus(); updateFxNote();
+}
+function updateNotifStatus() {
+  const btn = $("#notifBtn"), st = $("#notifStatus");
+  if (!("Notification" in window)) { btn.disabled = true; st.textContent = "Notifications not supported in this browser."; return; }
+  st.textContent = "Status: " + Notification.permission;
+  btn.textContent = Notification.permission === "granted" ? "Notifications enabled" : "Enable notifications";
+}
+$("#fiatSel").onchange = async e => {
+  state.fiat = e.target.value; saveSettings(); writeUrlState(); updateFxNote();
+  await loadFx(true); refresh({ chart: true, forceData: true }); // re-render every price in the new currency
+};
+$("#themeSel").onchange = e => {
+  document.body.classList.toggle("light", e.target.value === "light");
+  saveSettings(); writeUrlState(); renderChart(); // repaint grid colors in the new theme
+};
+$("#bigTradeInput").onchange = e => {
+  const v = parseFloat(e.target.value); if (!isFinite(v) || v <= 0) { e.target.value = state.bigTradeUsd; return; }
+  state.bigTradeUsd = v; saveSettings(); renderBook();
+};
+$("#notifBtn").onclick = async () => {
+  if (!("Notification" in window)) return;
+  try { await Notification.requestPermission(); } catch { /* denied / unsupported */ }
+  updateNotifStatus();
+};
+$("#refreshBtn").onclick = () => refresh({ chart: true });
+$("#copyLinkBtn").onclick = async () => {
+  try { await navigator.clipboard.writeText(location.href); toast("Link copied — it restores this coin, range, view, currency and theme."); }
+  catch { toast("Copy failed — copy the URL from the address bar."); }
+};
+$("#pauseBtn").onclick = togglePause;
+$("#intervalSel").onchange = e => { state.intervalMs = +e.target.value; restartTimer(); saveSettings(); };
+$$("[data-coin]").forEach(b => b.onclick = () => selectCoin(b.dataset.coin));
+$$("[data-range]").forEach(b => b.onclick = () => selectRange(b.dataset.range));
+$$("[data-view]").forEach(b => b.onclick = () => selectView(b.dataset.view));
+$("#chart").addEventListener("mousemove", e => {
+  const len = state.chartMode === "overlay"
+    ? Math.min(state.overlay.BTC?.length || 0, state.overlay.ETH?.length || 0)
+    : state.candles.length;
+  if (!len) return;
+  const r = e.target.getBoundingClientRect(), padL = state.chartMode === "overlay" ? 56 : 64, padR = 14;
+  const ratio = (e.clientX - r.left - padL) / (r.width - padL - padR);
+  state.hover = Math.max(0, Math.min(len - 1, Math.round(ratio * (len - 1))));
+  renderChart();
+});
+$("#chart").addEventListener("mouseleave", () => { state.hover = null; renderChart(); });
+window.addEventListener("resize", renderChart);
+$("#portfolioForm").addEventListener("submit", e => {
+  e.preventDefault();
+  store.set("cryptoDash.portfolio", { btcQty: $("#btcQty").value, btcCost: $("#btcCost").value, ethQty: $("#ethQty").value, ethCost: $("#ethCost").value });
+  renderPortfolio(); toast("Holdings saved locally.");
+});
+$("#clearHoldings").onclick = () => { store.set("cryptoDash.portfolio", { btcQty: "", btcCost: "", ethQty: "", ethCost: "" }); renderPortfolio(); };
+$("#alertForm").addEventListener("submit", e => {
+  e.preventDefault(); const price = parseFloat($("#alertPrice").value); if (!price) return;
+  const list = store.get("cryptoDash.alerts", []);
+  list.push({ coin: $("#alertCoin").value, dir: $("#alertDir").value, price, triggered: false });
+  store.set("cryptoDash.alerts", list); $("#alertPrice").value = ""; renderAlerts(); checkAlerts();
+});
+
+// Scroll reveal: fade/rise sections in as they enter the viewport (once each).
+const revealObserver = new IntersectionObserver(entries => {
+  for (const en of entries) if (en.isIntersecting) { en.target.classList.add("inview"); revealObserver.unobserve(en.target); }
+}, { threshold: 0.08 });
+$$(".reveal").forEach(el => revealObserver.observe(el));
+
+// Keyboard shortcuts (ignored while typing in a field).
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (["input", "select", "textarea"].includes(tag) || e.target.isContentEditable) return;
+  switch (e.key.toLowerCase()) {
+    case "b": selectCoin("BTC"); break;
+    case "e": selectCoin("ETH"); break;
+    case "1": selectRange("24h"); break;
+    case "2": selectRange("7d"); break;
+    case "3": selectRange("30d"); break;
+    case "4": selectRange("90d"); break;
+    case "5": selectRange("1y"); break;
+    case "v": selectView(["line", "candles", "overlay"][(["line", "candles", "overlay"].indexOf(state.chartMode) + 1) % 3]); break;
+    case "r": refresh({ chart: true }); break;
+    case "p": togglePause(); break;
+  }
+});
+
+applySettings();
+renderHealth(); renderBook(); renderPortfolio(); renderAlerts(); restartTimer();
+connectWS();
+refresh({ chart: true });
+</script>
+</body>
+</html>
