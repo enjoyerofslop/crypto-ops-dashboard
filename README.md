@@ -1,5 +1,7 @@
 # Crypto Ops Dashboard — BTC & ETH
 
+**Live: https://enjoyerofslop.github.io/crypto-ops-dashboard/**
+
 Single-file, dependency-free dashboard. Open `index.html` in a browser, or serve it:
 
 ```bash
